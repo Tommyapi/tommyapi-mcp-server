@@ -2,6 +2,8 @@ TommyAPI MCP Server (Remote HTTP & Zero-Dependency Local Stdio)
 ===============================================================
 
 [![Tommyapi/tommyapi-mcp-server MCP server](https://glama.ai/mcp/servers/Tommyapi/tommyapi-mcp-server/badges/score.svg)](https://glama.ai/mcp/servers/Tommyapi/tommyapi-mcp-server)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-tommyapi-tommyapi-mcp-server-9967d162/badge.svg)](https://www.tensorblock.co/mcp/servers/github-tommyapi-tommyapi-mcp-server-9967d162)
+
 
 Model Context Protocol (MCP) server for [TommyAPI](https://tommyapi.com), exposing live pricing across 166 models, monthly coding-agent token budget calculators, No-KYC prepaid compute pass lookup, and single-key OpenAI or Anthropic chat completions.
 
