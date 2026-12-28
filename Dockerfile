@@ -1,0 +1,5 @@
+FROM python:3.12-alpine
+WORKDIR /app
+COPY tommyapi_mcp.py pyproject.toml README.md /app/
+ENV PYTHONUNBUFFERED=1
+ENTRYPOINT ["python3", "/app/tommyapi_mcp.py"]
