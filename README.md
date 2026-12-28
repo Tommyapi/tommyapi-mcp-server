@@ -57,6 +57,42 @@ If your client accepts a portable `mcpServers` block, merge this entry into the 
 }
 ```
 
+<details>
+<summary>WorkBuddy 查价示例 · 10 元跑 60 次，还够重试几次？</summary>
+
+用 GPT-6.3 Astra 读报价，假设每次请求输入 10000、输出 2000 个 token，不用缓存。按 2026 年 12 月 28 日 TommyAPI 默认组的单价，跑完 60 次还能重试 2 次。60 次花 9.60 元，62 次花 9.92 元，第 63 次就到了 10.08 元。一份报价可能用掉好几次请求。
+
+[打开接入卡，选「读文档」核算](https://tommyapi.com/start/workbuddy/?utm_source=github&utm_medium=referral&utm_campaign=wb_rate_check&utm_content=wc_retry#fees)。只想算费用，到这里就够了。改预算或换型号都不用填密钥。
+
+想让 WorkBuddy 查今天的价格，参照[腾讯的连接器说明](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Connector)，从「专家·技能·连接器」进入「连接器」，点「自定义连接器」。这里添加的是查价工具，不会切换对话模型。
+
+如果界面接受 JSON，按[连接器格式](https://open.workbuddy.cn/docs/connector)添加下面这一项，保留已有配置。不要把这个地址填到自定义模型的 Endpoint 里。
+
+```json
+{
+  "mcpServers": {
+    "tommyapi-rates": {
+      "type": "streamableHttp",
+      "url": "https://tommyapi.com/mcp",
+      "disabledTools": [
+        "chat_completion_166_models",
+        "estimate_agent_token_cost",
+        "generate_media_url_guide",
+        "get_no_kyc_usdt_pass"
+      ]
+    }
+  }
+}
+```
+
+确认这个连接器只启用了 `list_ai_models_pricing` 再试。看不到工具列表、出现其他工具或要求填密钥时，先停用，改用接入卡。只提供公开型号，不要发原始报价单。WorkBuddy 处理对话可能消耗积分。
+
+> 只用 list_ai_models_pricing 查 gpt-6.3-astra。请核对完整型号，报出每百万输入和输出的价格。每次输入 10000、输出 2000 个 token，不用缓存。10 元跑 60 次，还够重试几次？把第 63 次后的总价也算给我。
+
+我们用 MCP 客户端查过这个型号，当时输入每百万 8 元，输出每百万 40 元，一次是 (10000 × 8 + 2000 × 40) ÷ 1000000 = 0.16 元。还没在 WorkBuddy 桌面端试过。这里的次数是估算，实际扣费看账单。
+
+</details>
+
 
 Option 2 - Local Python `stdio` Server (Zero Dependencies)
 ----------------------------------------------------------
