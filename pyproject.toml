@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tommyapi-mcp-server"
 version = "1.0.0"
-description = "Zero-dependency Remote & Local MCP Server for TommyAPI Unified AI Gateway (166 LLM, Image & Video models, live token cost estimator, and No-KYC USDT compute passes)"
+description = "MCP server for TommyAPI model prices, cache cost estimates and text chat. Python standard library only."
 readme = "README.md"
 requires-python = ">=3.9"
 license = {text = "MIT"}

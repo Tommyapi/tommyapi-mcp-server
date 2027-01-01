@@ -1,9 +1,13 @@
 TommyAPI MCP Server (Remote HTTP & Zero-Dependency Local Stdio)
 ===============================================================
 
-How much would 1,000 coding requests a month cost? With 20,000 input tokens and 2,000 output tokens each, our `claude-sonnet-4-6` example comes to ¥90.00. If 18,000 of those input tokens per request hit the cache, the estimate drops to ¥41.40 at the rates we checked on 28 Dec 2026.
+How much would 1,000 coding requests a month cost? With 20,000 input tokens and 2,000 output tokens each, our `claude-sonnet-4-6` example comes to ¥90.00. If 18,000 of those input tokens per request hit the cache, the estimate drops to ¥41.40 at the default rates we checked on 1 Jan 2027 (UTC).
 
-[Change the numbers in the calculator (中文)](https://tommyapi.com/pricing/compare/?utm_source=github&utm_medium=referral&utm_campaign=mcp_cost&utm_content=mcp_check#calls=1000&input=20000&output=2000&cached=18000&model=claude-sonnet-4-6) · [See current rates and get a key (English)](https://tommyapi.com/en/?utm_source=github&utm_medium=referral&utm_campaign=mcp_cost&utm_content=mcp_en)
+[Try your cache hit rate](https://tommyapi.com/mcp?utm_source=github&utm_medium=referral&utm_campaign=cache_check&utm_content=server_en) · [用自己的用量试算](https://tommyapi.com/mcp?utm_source=github&utm_medium=referral&utm_campaign=cache_check&utm_content=server_zh#zh)
+
+Change the monthly volumes and move the slider. The calculation runs in your browser. No sign-in or API key needed.
+
+[Compare models (中文)](https://tommyapi.com/pricing/compare/?utm_source=github&utm_medium=referral&utm_campaign=mcp_cost&utm_content=mcp_check#calls=1000&input=20000&output=2000&cached=18000&model=claude-sonnet-4-6) · [See current rates and get a key (English)](https://tommyapi.com/en/?utm_source=github&utm_medium=referral&utm_campaign=mcp_cost&utm_content=mcp_en)
 
 You can check the math without a [TommyAPI](https://tommyapi.com) account or API key. The two pricing tools below don't send prompts to a model. Your MCP client may charge for its own model use.
 
@@ -23,14 +27,14 @@ Check a price before you send a prompt
 }
 ```
 
-We got the same estimates over HTTP and with the local sample. Here are the default rates in CNY per million tokens. The 18 million cache hits count toward the 20 million input tokens.
+The web calculator, the remote server and the local Python server gave the same two estimates. Here are the default rates in CNY per million tokens. The 18 million cache hits count toward the 20 million input tokens.
 
 | Input mix | Input cost | Output cost | Monthly estimate |
 | --- | ---: | ---: | ---: |
 | No hits | 20 × ¥3 | 2 × ¥15 | ¥90.00 |
 | 90% hits | 2 × ¥3 + 18 × ¥0.30 | 2 × ¥15 | ¥41.40 |
 
-Your actual bill can include cache writes, retries and other charges. If a cache price is missing, the estimator uses 25% of the input rate as a placeholder. Set the ratio to zero if you don't have a confirmed rate or expect no hits.
+Your actual bill can include cache writes, retries and other charges. Check `cache_rate_basis` in each row. `listed` uses the catalog's cache rate. `estimated_25pct_input` uses a placeholder of 25% of the input rate when the catalog has no cache price. Set the ratio to zero if you don't have a confirmed rate or expect no hits.
 
 
 Option 1 - Zero-Install Remote MCP (`https://tommyapi.com/mcp`)
@@ -118,7 +122,22 @@ Claude Desktop (`claude_desktop_config.json`):
 }
 ```
 
-Use the full path to your interpreter if the client can't find `python`. Version 1.0.0 can fall back to a 12-model sample if the catalog is unavailable. Check the [catalog](https://tommyapi.com/models/) before relying on a quote.
+Use the full path to your interpreter if the client can't find `python`. The local server can show a small built-in sample if it can't reach the catalog.
+
+How current is the estimate?
+----------------------------
+
+On the hosted server and the latest `main` branch, both pricing tools return `catalog_source` and `catalog_generated_at`.
+
+| Source | What to check |
+| --- | --- |
+| `public_catalog` | Check the timestamp and the exact model ID against the [price list](https://tommyapi.com/models/). |
+| `stale_cache` | The refresh failed. Retry before quoting a customer. |
+| `offline_sample` | Example data only. It doesn't describe today's catalog. |
+
+For a small response, pass a model name or provider as `keyword`. The list tool returns up to 25 rows by default. Use `{"limit":500}` for a larger list. If `returned_count` is smaller than `matched_count`, narrow the search with `keyword` or `kind`.
+
+查价前先看 `catalog_source` 和时间。看到 `stale_cache` 是上次的价格，看到 `offline_sample` 是离线样例。某款模型没列缓存价时，工具按输入单价的四分之一估算，别拿这个数报价。
 
 
 Exposed MCP Tools
@@ -135,10 +154,10 @@ Exposed MCP Tools
 New accounts don't include free credit. If a text route fails, it may switch to DeepSeek. For paid chat, use a protected authorization header on the hosted server or set `TOMMYAPI_KEY` in the local server's environment. Keep keys out of prompts and shared files.
 
 
-Glama MCP Directory & Online Inspector
---------------------------------------
+Glama MCP Directory
+-------------------
 
-The badge links to the registry. When we checked on 28 Dec 2026, the badge loaded but the listing returned 404. You can still connect directly or use [Glama's MCP Inspector](https://glama.ai/mcp/inspector) for a price lookup without a key.
+[Glama lists the open-source server](https://glama.ai/mcp/servers/Tommyapi/tommyapi-mcp-server) (checked 1 Jan 2027 UTC). We couldn't verify a separate hosted connector listing. To use the hosted service, connect directly to `https://tommyapi.com/mcp`.
 
 [![Tommyapi/tommyapi-mcp-server MCP server](https://glama.ai/mcp/servers/Tommyapi/tommyapi-mcp-server/badges/score.svg)](https://glama.ai/mcp/servers/Tommyapi/tommyapi-mcp-server)
 

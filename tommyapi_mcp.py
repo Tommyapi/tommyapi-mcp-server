@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 tommyapi-mcp-server: Zero-dependency stdio & HTTP Model Context Protocol server
-for TommyAPI Unified AI Gateway (166 LLM, Image, and Video models).
+for the TommyAPI model catalog and text cost estimates.
 
 Remote zero-install endpoint:
     claude mcp add --transport http tommyapi https://tommyapi.com/mcp
@@ -53,7 +53,7 @@ _CACHE: dict[str, Any] = {"ts": 0.0, "catalog": None}
 
 def fetch_catalog(offline: bool = False) -> dict[str, Any]:
     if offline or os.environ.get("TOMMYAPI_OFFLINE") == "1":
-        return {"generated_at": "2026-12-28T00:00:00Z", "model_count": 166, "models": FALLBACK_MODELS}
+        return {"generated_at": "2026-12-28T00:00:00Z", "model_count": len(FALLBACK_MODELS), "_source": "offline_sample", "models": FALLBACK_MODELS}
     now = time.time()
     if _CACHE["catalog"] is not None and (now - _CACHE["ts"]) < 120:
         return _CACHE["catalog"]
@@ -66,8 +66,8 @@ def fetch_catalog(offline: bool = False) -> dict[str, Any]:
             return data
     except Exception:
         if _CACHE["catalog"] is not None:
-            return _CACHE["catalog"]
-        return {"generated_at": "2026-12-28T00:00:00Z", "model_count": 166, "models": FALLBACK_MODELS}
+            return {**_CACHE["catalog"], "_source": "stale_cache"}
+        return {"generated_at": "2026-12-28T00:00:00Z", "model_count": len(FALLBACK_MODELS), "_source": "offline_sample", "models": FALLBACK_MODELS}
 
 
 def format_model_price(m: dict[str, Any]) -> dict[str, Any]:
@@ -106,16 +106,17 @@ def format_model_price(m: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+MAX_MODELS_PER_PAGE = 500  # Per response, independent of catalog size. Filter larger catalogs by keyword or kind.
 TOOLS_SCHEMA: list[dict[str, Any]] = [
     {
         "name": "list_ai_models_pricing",
-        "title": "List 166 AI Models & Live Pricing",
+        "title": "List AI Models and Prices",
         "description": (
-            "Query live pricing, cache discounts, and protocol availability across 166 LLM, image, and video models "
-            "on TommyAPI Gateway (Claude, GPT, Gemini, DeepSeek, Seedance 2.5, Wan 2.7, Qwen, Seedream). No API key required."
+            "Find text, image and video models by name or provider. Check catalog_source and catalog_generated_at for freshness. Prices "
+            "use the public catalog for the default group. No TommyAPI key needed."
         ),
         "annotations": {
-            "title": "List AI Models & Live Pricing",
+            "title": "List AI Models and Prices",
             "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": True,
@@ -136,8 +137,8 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
                 "limit": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 166,
-                    "description": "Maximum models to return (default 25).",
+                    "maximum": MAX_MODELS_PER_PAGE,
+                    "description": "Return up to this many matches (default 25). Narrow the search if matched_count exceeds returned_count.",
                 },
             },
             "additionalProperties": False,
@@ -148,7 +149,7 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
         "title": "Estimate Monthly Coding Agent Token Cost",
         "description": (
             "Calculate monthly token expenditure for Claude Code, Cursor, OpenAI Codex CLI, or custom agent workloads "
-            "with prompt-cache hit modeling and No-KYC USDT prepaid pass bonus tiers (+10% / +15%). No API key required."
+            "with a cache hit ratio. Text only. Missing cache rates use 25% of input as an assumption, not a quoted price. No TommyAPI key needed."
         ),
         "annotations": {
             "title": "Estimate Coding Agent Token Budget",
@@ -215,13 +216,13 @@ TOOLS_SCHEMA: list[dict[str, Any]] = [
     },
     {
         "name": "chat_completion_166_models",
-        "title": "Run Chat Completion Across 166 Models",
+        "title": "Send a Paid Chat Request",
         "description": (
-            "Execute a live OpenAI-compatible chat completion across any of the 166 models hosted on TommyAPI. "
+            "Send a billable chat request to a compatible TommyAPI text model. "
             "Reads API key from tool argument 'api_key' or environment variable TOMMYAPI_KEY; returns onboarding steps if unset."
         ),
         "annotations": {
-            "title": "Chat Completion Across 166 Models",
+            "title": "Chat with a Compatible Text Model",
             "readOnlyHint": False,
             "destructiveHint": False,
             "idempotentHint": False,
@@ -300,7 +301,7 @@ def call_tool(name: str, arguments: dict[str, Any] | None) -> dict[str, Any]:
         models = cat.get("models") or []
         kw = str(args.get("keyword") or "").strip().lower()
         kind = str(args.get("kind") or "all").strip().lower()
-        limit = max(1, min(166, int(args.get("limit") or 25)))
+        limit = max(1, min(MAX_MODELS_PER_PAGE, int(args.get("limit") or 25)))
 
         filtered = []
         for m in models:
@@ -329,7 +330,9 @@ def call_tool(name: str, arguments: dict[str, Any] | None) -> dict[str, Any]:
         ]
         data: dict[str, Any] = {
             "gateway": "https://tommyapi.com",
-            "total_catalog_models": cat.get("model_count", len(models)),
+            "total_catalog_models": len(models),
+            "catalog_source": cat.get("_source", "public_catalog"),
+            "catalog_generated_at": cat.get("generated_at"),
             "matched_count": len(filtered),
             "returned_count": len(items),
             "no_kyc_pass_checkout": "https://tommyapi.com/crypto/",
@@ -359,6 +362,8 @@ def call_tool(name: str, arguments: dict[str, Any] | None) -> dict[str, Any]:
             cached = (inp_m * (1.0 - cache_ratio) * in_rate) + (inp_m * cache_ratio * cache_rate) + (out_m * out_rate)
             benchmarks.append({
                 "model": mid,
+                "cache_rate_basis": "listed" if p.get("cached_per_million") is not None else "estimated_25pct_input",
+                "cache_rate_cny_per_1m": cache_rate,
                 "monthly_cny_with_cache": round(cached, 2),
                 "monthly_usd_standard": round(cached / USD_CNY_STANDARD, 2),
                 "monthly_usd_with_200_studio_pass": round(cached / USD_CNY_STUDIO_PASS, 2),
@@ -370,6 +375,9 @@ def call_tool(name: str, arguments: dict[str, Any] | None) -> dict[str, Any]:
             "monthly_output_millions": out_m,
             "cache_hit_ratio": cache_ratio,
             "model_comparisons": benchmarks,
+            "catalog_source": cat.get("_source", "public_catalog"),
+            "catalog_generated_at": cat.get("generated_at"),
+            "estimate_note": "Text tokens only. estimated_25pct_input means a missing cache price was modeled at 25% of input, not a published rate.",
             "instant_no_kyc_topup_url": "https://tommyapi.com/crypto/",
         }
 
@@ -483,7 +491,7 @@ def handle_rpc(msg: dict[str, Any]) -> dict[str, Any] | None:
                 "protocolVersion": neg,
                 "capabilities": {"tools": {"listChanged": False}, "resources": {"listChanged": False}, "prompts": {"listChanged": False}},
                 "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
-                "instructions": "TommyAPI Unified AI Gateway MCP Server (166 LLM/Image/Video models, No-KYC USDT Pass at https://tommyapi.com/crypto/).",
+                "instructions": "Check catalog_source before using a price. offline_sample is illustrative only. Text chat uses account credit.",
             },
         }
 
